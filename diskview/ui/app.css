@@ -8,7 +8,8 @@ button,input{font:inherit;color:inherit;background:none;border:0;padding:0}butto
 #top{display:flex;align-items:center;gap:14px;height:34px;flex:none;margin-top:-6px}#back{flex:none;border:1px solid var(--dim);border-radius:17px;padding:5px 16px 6px 12px;font-size:14px}#back:hover{border-color:var(--ink);background:var(--hi)}
 #path{min-width:0;color:var(--dim);white-space:nowrap;overflow:hidden;display:flex;gap:9px;font-size:14px}#path button{overflow:hidden;text-overflow:ellipsis;max-width:120px}#path button:hover{color:var(--ink)}
 h1{font:300 46px/1.08 "Segoe UI Variable Display","Segoe UI",sans-serif;letter-spacing:-.022em;margin:12px 0 6px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;padding-bottom:3px;flex:none}
-#sum,#scan,#space{color:var(--dim);flex:none}#sum b{color:var(--ink);font-weight:600}
+#sumrow{display:flex;align-items:baseline;gap:16px;flex:none}#here{flex:none;font-size:14px}
+#sum,#scan,#space{color:var(--dim);flex:none}#sumrow #sum{flex:0 1 auto;min-width:0}#sum b{color:var(--ink);font-weight:600}
 #space{margin-top:10px}#space i{display:block;height:4px;border-radius:2px;margin-bottom:5px;background:linear-gradient(90deg,var(--ink) var(--w),var(--faint) var(--w))}
 #scan{margin-top:3px;font-size:14px}.link{color:var(--ink);border-bottom:1px solid var(--dim)}.link:hover{border-color:var(--folder)}
 .big{border:1px solid var(--dim);border-radius:22px;padding:9px 20px;margin-top:18px;font-weight:600}.big:hover{border-color:var(--ink)}

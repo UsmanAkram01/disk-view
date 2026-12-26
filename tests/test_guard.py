@@ -41,7 +41,37 @@ print(json.dumps(got))
 '''
 
 
+# The real guard and the real "Show in Explorer" code, stopped at the last moment so that no window opens.
+EXPLORER = r'''
+import json, os, subprocess, sys
+sys.path.insert(0, os.getcwd())
+from diskview import engine, guard
+guard.lock(sys.argv[1])
+def stop(event, args):
+    if event == "_winapi.CreateProcess":
+        raise RuntimeError("would start " + str(args[0]))
+sys.addaudithook(stop)
+windows = os.environ["SystemRoot"]
+explorer, cmd = os.path.join(windows, "explorer.exe"), os.path.join(windows, "System32", "cmd.exe")
+def attempt(f):
+    try:
+        f(); return "started"
+    except Exception as e:
+        return str(e)
+print(json.dumps({"drive": attempt(lambda: engine.Engine.explorer("C:\\")), "file": attempt(lambda: engine.Engine.explorer("C:\\made up\\a, b.txt")),
+                  "inside": attempt(lambda: engine.Engine.explorer("C:\\made up", True)), "posing": attempt(lambda: subprocess.Popen(f'"{explorer}" /c echo', executable=cmd)), "explorer": explorer}))
+'''
+
+
 class Guard(DiskCase):
+    def test_the_guard_lets_explorer_through_and_nothing_posing_as_it(self):
+        os.mkdir(self.data)
+        r = subprocess.run([sys.executable, "-c", EXPLORER, self.data], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        got = json.loads(r.stdout)
+        self.assertEqual((got["drive"], got["file"], got["inside"]), ("would start " + got["explorer"],) * 3)
+        self.assertIn("view-only", got["posing"])
+
     def test_every_way_to_change_a_file_is_refused(self):
         v = self.put("precious.txt", 1000)
         os.mkdir(os.path.join(self.root, "folder"))

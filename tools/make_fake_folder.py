@@ -1,5 +1,5 @@
 """Fills a new folder with small made-up files, for exe_check.ps1. py -3.15 tools/make_fake_folder.py <new folder> [groups=40]
-Prints how many files it made (1800 per group). Delete the folder yourself afterwards."""
+Prints how many files it made (1800 per group, plus one with a size). Delete the folder yourself afterwards."""
 import concurrent.futures
 import os
 import sys
@@ -20,4 +20,7 @@ def fill(a):
 
 with concurrent.futures.ThreadPoolExecutor(8) as e:
     list(e.map(fill, range(groups)))
-print(groups * 25 * 24 * 3, "files")
+os.mkdir(os.path.join(root, "big, one"))
+with open(os.path.join(root, "big, one", "a b.dat"), "wb") as f:  # the only one with a size, so the app has something to list
+    f.write(bytes(2 ** 20))
+print(groups * 25 * 24 * 3 + 1, "files")

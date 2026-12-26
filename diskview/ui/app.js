@@ -173,7 +173,7 @@ function panel() {
   status();
 }
 function status() { // drive buttons, free space, scan line
-  $('#back').hidden = !canGoBack();
+  $('#back').hidden = !canGoBack(); $('#here').hidden = !view || view.mode === 'search' || view.chain.length < 2; $('#here').title = `Opens this folder (${keyOf('explorer')})`;
   if (!state) return; const d = state.drives.find(d => d.letter === drive), run = state.running;
   $('#drv').replaceChildren(...state.drives.map(d => { const b = el('button', '', d.letter + ':'); b.title = d.label; b.setAttribute('aria-pressed', d.letter === drive); b.onclick = () => pickDrive(d.letter); return b; }));
   const root = d && (!view || (view.chain.length === 1 && view.mode !== 'search')); $('#space').hidden = !root;
@@ -317,7 +317,7 @@ const DO = {
   drive: () => { const d = state.drives, i = d.findIndex(x => x.letter === drive); if (d.length > 1) pickDrive(d[(i + 1) % d.length].letter); },
   search: () => { qi.focus(); qi.select(); }, view: () => { const m = Object.keys(MODES), i = m.indexOf(mode === 'search' ? back : mode); if (view) { land(); since = null; setMode(m[(i + 1) % m.length]); } },
   more: () => setX(Math.min(200, X + 1)), fewer: () => setX(Math.max(1, X - 1)), straighten: () => { yaw = pitch = 0; zoom = 1; ask(); },
-  explorer: async () => { if (view) try { await api('reveal', { drive, gen: view.gen, id: view.folder.id }); } catch (e) { tell(e.message); } },
+  explorer: async () => { if (view) try { await api('reveal', { drive, gen: view.gen, id: view.folder.id, inside: true }); } catch (e) { tell(e.message); } },
   rescan: () => { if (state && !state.running) scan(); }, settings: () => settings($('#gear')),
 };
 
@@ -351,7 +351,7 @@ function up() {
   if (view.mode === 'search') return setMode(back);
   if (view.up !== null) load({ id: view.up }, 'out');
 }
-$('#back').onclick = up;
+$('#back').onclick = up; $('#here').onclick = () => DO.explorer();
 addEventListener('mouseup', e => { if (e.button === 3) { e.preventDefault(); if (!closePop()) up(); } });
 const at = e => [...items].sort((a, b) => a.sd - b.sd).find(n => Math.hypot(n.sx - e.clientX, n.sy - e.clientY) < Math.max(n.sr, 14) * 1.05) || null; let drag = null;
 cv.onpointerdown = e => { if (e.button) return; drag = { x: e.clientX, y: e.clientY, yaw, pitch, m: 0 }; cv.setPointerCapture(e.pointerId); };

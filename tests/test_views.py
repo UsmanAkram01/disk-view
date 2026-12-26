@@ -189,12 +189,17 @@ class Answers(DiskCase):
     def test_show_in_explorer_only_for_things_that_exist(self):
         self.put("a, b & c\\x y.bin", MB)
         e, seen = self.engine(), []
-        e.explorer = seen.append
+        e.explorer = lambda path, inside=False: seen.append((path, inside))
         self.rescan(e)
         i = e.trees["T"].find("T:\\a, b & c\\x y.bin")
         e.reveal({"drive": "T", "gen": e.gen["T"], "id": i})
-        self.assertEqual(seen, [self.root + "\\a, b & c\\x y.bin"])
-        os.remove(seen[0])
+        folder, file = self.root + "\\a, b & c", self.root + "\\a, b & c\\x y.bin"
+        self.assertEqual(seen, [(file, False)])
+        # "inside" opens the folder itself. A file must never be opened like that: Explorer would start it.
+        e.reveal({"drive": "T", "gen": e.gen["T"], "id": i, "inside": True})
+        e.reveal({"drive": "T", "gen": e.gen["T"], "id": e.trees["T"].find("T:\\a, b & c"), "inside": True})
+        self.assertEqual(seen[1:], [(file, False), (folder, True)])
+        os.remove(file)
         with self.assertRaises(Problem):
             e.reveal({"drive": "T", "gen": e.gen["T"], "id": i})
 

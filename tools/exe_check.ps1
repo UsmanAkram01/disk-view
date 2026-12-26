@@ -1,7 +1,8 @@
 # Checks the built exe on a made-up folder, never on a real drive.
 #   powershell -File tools\exe_check.ps1 -Fake <folder with generated files> -Files <how many files are in it>
 param([Parameter(Mandatory)][string]$Fake, [int]$Files)
-$exe = Join-Path $PSScriptRoot '..\dist\Disk View\Disk View.exe'
+$Fake = (Resolve-Path $Fake).ProviderPath   # Explorer doesn't understand forward slashes
+$exe = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\dist\Disk View\Disk View.exe'))
 $data = Join-Path $env:TEMP ('dv-exe-' + [guid]::NewGuid().ToString('N').Substring(0, 6))
 $env:DISKVIEW_DATA_DIR = $data
 $env:DISKVIEW_TEST = (@{ roots = @{ T = $Fake }; port = 9421 } | ConvertTo-Json -Compress)
@@ -9,7 +10,7 @@ $drive = Join-Path $PSScriptRoot 'exe_check.mjs'
 
 function Get-Mine {   # the app, its scan helpers and its WebView2 processes; nobody else's
     Get-CimInstance Win32_Process | Where-Object {
-        ($_.ExecutablePath -and $_.ExecutablePath -like '*\dist\Disk View\Disk View.exe') -or
+        ($_.ExecutablePath -and $_.ExecutablePath -eq $exe) -or
         ($_.Name -eq 'msedgewebview2.exe' -and $_.CommandLine -like "*$data*") }
 }
 function Get-Own {    # memory that is really the app's. Adding up WorkingSetSize counts shared memory once per process.
@@ -32,6 +33,21 @@ $app.Refresh(); $window = $app.MainWindowHandle
 $null = [DV.Win]::ShowWindow($window, 6); Start-Sleep 6; "minimised: $(Get-Own) MB"
 $null = [DV.Win]::ShowWindow($window, 9); Start-Sleep 4; "open again: $(Get-Own) MB"
 node $drive alive
+$shell = New-Object -ComObject Shell.Application
+foreach ($step in @(@('explorer', $Fake), @('here', (Join-Path $Fake 'big, one')))) {   # which button, and the folder Explorer must show
+    $before = @($shell.Windows() | ForEach-Object { $_.HWND })
+    node $drive $step[0]
+    $shown = $null; $sw = [Diagnostics.Stopwatch]::StartNew()
+    while (-not $shown -and $sw.Elapsed.TotalSeconds -lt 15) {
+        Start-Sleep -Milliseconds 500
+        $shown = @($shell.Windows() | Where-Object { try { $_.Document.Folder.Self.Path -eq $step[1] } catch { $false } })[0]
+    }
+    if ($shown) {
+        Start-Sleep 1
+        "ok   Explorer shows $(Split-Path $step[1] -Leaf), selected: $(@($shown.Document.SelectedItems() | ForEach-Object { $_.Name }) -join ', ')"
+        if ($shown.HWND -in $before) { 'its tab is in a window that was already open: close it by hand' } else { $shown.Quit() }
+    } else { "FAIL no Explorer window for $($step[1])" }
+}
 $ports = @(Get-NetTCPConnection -State Listen -OwningProcess ($mine.ProcessId) -ErrorAction SilentlyContinue | Where-Object LocalPort -ne 9421)
 "open ports (not counting the test's own): $($ports.Count)"
 $second = Start-Process $exe -PassThru; $null = $second.WaitForExit(15000)

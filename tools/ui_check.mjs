@@ -17,14 +17,16 @@ const mode=async m=>{await ev(`$('#mode').click();[...document.querySelectorAll(
 const names=()=>ev(`items.map(n=>n.name)`),title=()=>ev(`$('#ttl').textContent`),text=s=>ev(`$('${s}').textContent`);
 await calm();is('opens on the scanned drive',await title(),'Drive C:');await shot('v1');
 await click(...await spot('Users'));await sl(400);await calm();is('click flies into the real folder',await title(),'Sam');
+is('Show in Explorer is on the folder screen',await ev(`[$('#here').hidden,(r=>r.right<=innerWidth&&r.height<30)($('#here').getBoundingClientRect())]`),[false,true]);
 await click(...await spot('AppData'));await sl(400);await calm();is('path',await ev(`view.folder.path`),'C:\\Users\\Sam\\AppData');
+await mode('old');is('also beside Show in Explorer',await ev(`$('#sumrow').lastElementChild.getBoundingClientRect().right<=$('#side').getBoundingClientRect().right+1&&$('#sum').getBoundingClientRect().right<=$('#side').getBoundingClientRect().right+1`),true);await shot('v12');await mode('items');
 await key('Escape');await sl(300);await calm();await key('Escape');await sl(300);await calm();is('Esc twice is back at the drive',await title(),'Drive C:');
 let [x,y]=await spot('hiberfil.sys');await c('Input.dispatchMouseEvent',{type:'mouseMoved',x,y});await sl(350);is('hover explains',(await text('#say')).startsWith('Holds your memory'),true);await shot('v2');
-await mode('clear');console.log('     clear:',await ev(`items.map(n=>n.name+' '+size(n.size)).join(' | ')`));await shot('v3');
+await mode('clear');console.log('     clear:',await ev(`items.map(n=>n.name+' '+size(n.size)).join(' | ')`));await shot('v3');is('the line under the title stays in its column',await ev(`$('#sumrow').lastElementChild.getBoundingClientRect().right<=$('#side').getBoundingClientRect().right+1&&$('#sum').getBoundingClientRect().right<=$('#side').getBoundingClientRect().right+1`),true);
 await click(...await spot('Gradle cache'));await sl(300);await calm();is('opening a clearable item shows it normally',await ev(`[view.mode,view.folder.path]`),['items','C:\\Users\\Sam\\.gradle\\caches']);
 const backBtn=async()=>{const [x,y]=await ev(`(()=>{const r=$('#back').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`);await click(x,y);await sl(300);await calm()};
 await backBtn();is('Back returns to the leftovers',await ev(`[view.mode,view.folder.path]`),['clear','C:\\']);
-await ev(`pickDrive('C')`);await sl(200);await calm();await mode('items');is('no Back at the drive',await ev(`$('#back').hidden`),true);
+await ev(`pickDrive('C')`);await sl(200);await calm();await mode('items');is('no Back or Show in Explorer at the drive',await ev(`[$('#back').hidden,$('#here').hidden]`),[true,true]);
 await click(...await spot('Users'));await sl(300);await calm();await click(...await spot('AppData'));await sl(150);await backBtn();is('Back works during the flight',await ev(`view.folder.path`),'C:\\Users\\Sam');
 await c('Input.dispatchMouseEvent',{type:'mousePressed',x:900,y:850,button:'back',buttons:8,clickCount:1});await c('Input.dispatchMouseEvent',{type:'mouseReleased',x:900,y:850,button:'back',clickCount:1});await sl(300);await calm();is('mouse back button',await title(),'Drive C:');
 await click(...await spot('Users'));await sl(400);await calm();await shot('v10');await c('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowLeft',modifiers:1});await sl(300);await calm();is('Alt+Left',await title(),'Drive C:');
@@ -41,7 +43,8 @@ await ev(`$('#scan .link:last-child').click()`);await sl(300);is('accuracy card'
 await ev(`pickDrive('E')`);await sl(300);is('unscanned drive offers a scan',[await title(),await ev(`$('.big').hidden`)],['Drive E:',false]);await shot('v6');
 await ev(`$('.big').click()`);for(let i=0;i<50&&!(await ev('!!view'));i++)await sl(150);await calm();is('live scan really ran',await ev(`[view.items[0].name,view.items[0].size]`),['photos',3145728]);
 await ev(`load({id:view.items[0].id,path:view.items[0].path},'swap')`);await sl(300);await calm();await ev(`$('#scan .link').click()`);await sl(1500);await calm();is('rescan keeps you in the folder',await ev(`[view.folder.path,view.gen]`),['E:\\photos',2]);
-await ev(`card(items[0],null,{clientX:600,clientY:300});[...document.querySelectorAll('#pop .link')][0].click()`);await sl(400);is('Show in Explorer gets the right file',/would open .*\\e\\photos\\one\.jpg/.test(log),true);
+await ev(`$('#here').click()`);await sl(400);is('Show in Explorer opens the folder you are in',/would open inside .*\\e\\photos\r?\n/.test(log),true);
+await ev(`card(items[0],null,{clientX:600,clientY:300});[...document.querySelectorAll('#pop .link')][0].click()`);await sl(400);is('Show in Explorer gets the right file',/would open selected .*\\e\\photos\\one\.jpg/.test(log),true);
 await ev(`pickDrive('C')`);await sl(300);await calm();let over=0;for(const [W,H] of [[1100,700],[1280,720],[1920,1080]]){await c('Emulation.setDeviceMetricsOverride',{width:W,height:H,deviceScaleFactor:1,mobile:false});await sl(700);await calm();over+=await ev(`(()=>{px=py=0;draw();const R=[...items.filter(n=>n.lab.style.opacity==='1').map(n=>n.lab.getBoundingClientRect()),...['#ask','#side h1','#key'].map(s=>$(s).getBoundingClientRect())];let o=0;R.forEach((a,i)=>R.slice(0,i).forEach(b=>{if(a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom)o++}));return o})()`);if(W===1100)await shot('v7')}is('nothing overlaps at 3 window sizes',over,0);
 await c('Emulation.clearDeviceMetricsOverride');await sl(400);await calm();
 await ev(`card(view.items[0],null,{clientX:600,clientY:300});[...document.querySelectorAll('#pop .link')][1].click()`);await sl(500);is('copy path',await text('#msg'),'Path copied');

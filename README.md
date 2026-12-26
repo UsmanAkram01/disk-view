@@ -82,7 +82,7 @@ The times are from one PC. Yours depend on the drive and the number of files.
 - **Scans stay on your PC**, in `%LOCALAPPDATA%\ToolDeck\DiskView`. They contain the names of your files, so don't share
   that folder.
 
-## Limitations in v1.1.1
+## Limitations in v1.1.2
 
 **What it doesn't do**
 - It runs on Windows only.

@@ -70,7 +70,7 @@ def make():
     engine_module.shutil = SimpleNamespace(disk_usage=lambda root: SimpleNamespace(total=476 * G, free=191 * G)
                                            if root.rstrip("\\").endswith("\\c") else real(root))
     engine.mover = lambda path: os.rename(path, os.path.join(tmp, "pretend-bin"))
-    engine.explorer = lambda path: print("would open", path, flush=True)
+    engine.explorer = lambda path, inside=False: print("would open", "inside" if inside else "selected", path, flush=True)
     return engine, tmp
 
 

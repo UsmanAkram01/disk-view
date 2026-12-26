@@ -248,10 +248,12 @@ class Engine:
         path = self._path(body)
         if not os.path.lexists(winfs.long_path(path)):
             raise Problem("It isn't there any more. Rescan to update.", 410)
-        self.explorer(path)
+        # Only a folder may be opened itself: Explorer would start a file.
+        self.explorer(path, body.get("inside") is True and os.path.isdir(winfs.long_path(path)))
         return {"ok": True}
 
     @staticmethod
-    def explorer(path):  # a Windows path can't contain a quote, so quoting it is safe
+    def explorer(path, inside=False):  # a Windows path can't contain a quote, so quoting it is safe
         exe = os.path.join(os.environ["SystemRoot"], "explorer.exe")
-        subprocess.Popen(f'"{exe}" "{path}"' if len(path) <= 3 else f'"{exe}" /select,"{path}"')
+        # Name the program separately: Python 3.15 garbles the command line it shows the guard, which then refuses.
+        subprocess.Popen(f'"{exe}" "{path}"' if inside or len(path) <= 3 else f'"{exe}" /select,"{path}"', executable=exe)
