@@ -148,7 +148,10 @@ node tools/ui_check.mjs
 The last one drives the real app window on a made-up drive and needs Node.js. `node tools/screenshots.mjs` retakes the
 pictures above.
 
-## Licences
+## Licence
 
-Notices for the bundled software are in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt). The build also puts that
-file next to the exe. Disk View's own code has no licence yet, so all rights are reserved.
+Disk View is licensed under the [GNU Affero General Public License v3.0](LICENSE). You can use, change and share it. If
+you share it or a changed version, include the source code under the same licence. It comes with no warranty.
+
+Notices for the bundled software are in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt). The Windows download includes
+both files.

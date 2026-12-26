@@ -80,8 +80,9 @@ def uncovered(modules) -> list[str]:
 
 
 def write(path: str = OUT) -> str:
-    parts = ["Third-party software in the Disk View Windows build\n\nEach component below keeps its own licence. This file does "
-             "not license Disk View itself."]
+    parts = ["Third-party software in the Disk View Windows build\n\nDisk View itself is licensed under AGPL-3.0 (see the "
+             "LICENSE file). Its source code is at\nhttps://github.com/UsmanAkram01/disk-view\nEach component below keeps "
+             "its own licence."]
     parts += [package_notice(n) for n in PACKAGES] + vendored_notices()
     parts.append("\n".join([RULE, "domJSON 0.1.2 (part of pywebview)  |  MIT", RULE, "Copyright (c) 2013 Alex Zaslavsky\n\n" + MIT]))
     parts.append("\n".join([RULE, f"Python {sys.version.split()[0]}  |  PSF-2.0", "https://www.python.org", RULE,

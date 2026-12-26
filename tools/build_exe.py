@@ -20,6 +20,7 @@ def add_licences(out):
     missing = make_notices.uncovered(found | {d for d in os.listdir(inner) if os.path.isdir(os.path.join(inner, d)) and "." not in d})
     if missing:
         raise SystemExit(f"no licence notice for: {', '.join(missing)} (add them to tools/make_notices.py)")
+    shutil.copyfile(os.path.join(PROJ, "LICENSE"), os.path.join(out, "LICENSE.txt"))
     shutil.copyfile(make_notices.write(), os.path.join(out, "THIRD-PARTY-LICENSES.txt"))
 
 

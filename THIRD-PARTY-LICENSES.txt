@@ -1,6 +1,8 @@
 Third-party software in the Disk View Windows build
 
-Each component below keeps its own licence. This file does not license Disk View itself.
+Disk View itself is licensed under AGPL-3.0 (see the LICENSE file). Its source code is at
+https://github.com/UsmanAkram01/disk-view
+Each component below keeps its own licence.
 
 ==============================================================================
 pywebview 6.2.1  |  BSD 3-Clause License
