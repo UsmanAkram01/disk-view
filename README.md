@@ -82,7 +82,7 @@ The times are from one PC. Yours depend on the drive and the number of files.
 - **Scans stay on your PC**, in `%LOCALAPPDATA%\ToolDeck\DiskView`. They contain the names of your files, so don't share
   that folder.
 
-## Limitations in v1.1.0
+## Limitations in v1.1.1
 
 **What it doesn't do**
 - It runs on Windows only.
@@ -96,7 +96,7 @@ The times are from one PC. Yours depend on the drive and the number of files.
 - "Leftovers" are suggestions. Read what an item is before you remove it.
 - "Increases" needs two scans of the same kind, because fast and normal scans can see different folders.
 - Files that share the same data under several names are counted once, so totals can be lower than in Explorer.
-- It uses about 550 MB of memory while open.
+- It uses about 250 MB of memory while open, and about 350 MB on a drive with 1.8 million files and folders.
 - The "Deep space" colours can be hard to tell apart with blue-yellow colour blindness. Use "Easiest to tell apart".
 - The app is unsigned, so Windows may warn about it, and the fast scan prompt says "Unknown publisher".
 

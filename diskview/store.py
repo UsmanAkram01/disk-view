@@ -8,7 +8,7 @@ import zlib
 from array import array
 
 from . import settings
-from .tree import DIR, Tree
+from .tree import DIR, Names, Tree
 
 FORMAT = 1
 SNAP_MIN = 1 << 20  # snapshots remember everything of 1 MB and up
@@ -43,7 +43,8 @@ class Store:
         return os.path.join(self.dir, f"{letter}.scan.gz")
 
     def save(self, tree, snapshot=True):
-        names = "\0".join(tree.names).encode("utf-8", "surrogatepass")
+        tree.pack()
+        names = tree.names.block
         head = json.dumps({"format": FORMAT, "letter": tree.letter, "entries": len(tree), "names": len(names),
                            "meta": tree.meta, "unread": tree.unread}).encode()
 
@@ -66,7 +67,7 @@ class Store:
                 if head["format"] != FORMAT:
                     return None
                 n, tree = head["entries"], Tree(letter)
-                tree.names = f.read(head["names"]).decode("utf-8", "surrogatepass").split("\0")
+                tree.names = Names(f.read(head["names"]))
                 for col, kind in Tree.COLS:
                     a = array(kind)
                     a.frombytes(f.read(n * a.itemsize))

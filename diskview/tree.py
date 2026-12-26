@@ -10,6 +10,47 @@ DIR, SHARED, UNREAD, CLOUD, LINK = 1, 2, 4, 8, 16
 CHAIN = 0.97  # a folder that is almost entirely one subfolder is shown as one item
 
 
+
+class Names:
+    """A finished list of names as one block of text: about a third of the memory of a million separate strings."""
+    STEP = 20_000  # names turned into text at a time
+
+    def __init__(self, block):
+        self.block, self.at, self.changed = block, array("I", [0]), {}
+        done = 0
+        while done <= len(block):  # in pieces, so that finding the names doesn't need the memory this saves
+            end = block.find(b"\0", done + (1 << 20))
+            end = len(block) if end < 0 else end
+            for name in block[done:end].split(b"\0"):
+                done += len(name) + 1
+                self.at.append(done)
+
+    @classmethod
+    def of(cls, names):
+        return cls("\0".join(names).encode("utf-8", "surrogatepass"))
+
+    def __len__(self):
+        return len(self.at) - 1
+
+    def __getitem__(self, i):
+        if i < 0:
+            raise IndexError(i)
+        if i in self.changed:
+            return self.changed[i]
+        return self.block[self.at[i]:self.at[i + 1] - 1].decode("utf-8", "surrogatepass")
+
+    def __setitem__(self, i, name):
+        self.changed[i] = name
+
+    def __iter__(self):
+        for a in range(0, len(self), self.STEP):
+            b = min(a + self.STEP, len(self))
+            some = self.block[self.at[a]:self.at[b] - 1].decode("utf-8", "surrogatepass").split("\0")
+            if self.changed:
+                some = [self.changed.get(a + k, n) for k, n in enumerate(some)]
+            yield from some
+
+
 class Tree:
     COLS = (("parent", "i"), ("size", "q"), ("stamp", "q"), ("flags", "B"), ("first", "i"), ("count", "i"),
             ("nfiles", "i"))
@@ -26,6 +67,11 @@ class Tree:
 
     def __len__(self):
         return len(self.names)
+
+    def pack(self):
+        """Call when the list of names is complete."""
+        if not isinstance(self.names, Names) or self.names.changed:
+            self.names = Names.of(self.names)
 
     # -- building ---------------------------------------------------------------------------------------------------
     def add_children(self, folder, names, sizes, stamps, flags):

@@ -89,6 +89,7 @@ class Engine:
     def _run(self, scan):
         try:
             tree = scan.run()
+            tree.pack()
             scan.phase = "saving"
             if scan.note:
                 self.warning[scan.letter] = scan.note

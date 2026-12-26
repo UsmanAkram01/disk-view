@@ -12,6 +12,10 @@ function Get-Mine {   # the app, its scan helpers and its WebView2 processes; no
         ($_.ExecutablePath -and $_.ExecutablePath -like '*\dist\Disk View\Disk View.exe') -or
         ($_.Name -eq 'msedgewebview2.exe' -and $_.CommandLine -like "*$data*") }
 }
+function Get-Own {    # memory that is really the app's. Adding up WorkingSetSize counts shared memory once per process.
+    $ids = @(Get-Mine).ProcessId
+    [math]::Round((Get-CimInstance Win32_PerfRawData_PerfProc_Process | Where-Object { $_.IDProcess -in $ids } | Measure-Object WorkingSetPrivate -Sum).Sum / 1MB)
+}
 function Wait-Gone($seconds) {
     $sw = [Diagnostics.Stopwatch]::StartNew()
     while (@(Get-Mine).Count -and $sw.Elapsed.TotalSeconds -lt $seconds) { Start-Sleep -Milliseconds 250 }
@@ -22,7 +26,12 @@ if (@(Get-Mine).Count) { 'Disk View.exe is already running: close it first.'; ex
 $app = Start-Process $exe -PassThru
 node $drive scan $Files
 $mine = @(Get-Mine)
-"while idle: $($mine.Count) processes, $([math]::Round(($mine | Measure-Object WorkingSetSize -Sum).Sum / 1MB)) MB"
+"while idle: $($mine.Count) processes, $(Get-Own) MB"
+Add-Type -Namespace DV -Name Win -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int how);'
+$app.Refresh(); $window = $app.MainWindowHandle
+$null = [DV.Win]::ShowWindow($window, 6); Start-Sleep 6; "minimised: $(Get-Own) MB"
+$null = [DV.Win]::ShowWindow($window, 9); Start-Sleep 4; "open again: $(Get-Own) MB"
+node $drive alive
 $ports = @(Get-NetTCPConnection -State Listen -OwningProcess ($mine.ProcessId) -ErrorAction SilentlyContinue | Where-Object LocalPort -ne 9421)
 "open ports (not counting the test's own): $($ports.Count)"
 $second = Start-Process $exe -PassThru; $null = $second.WaitForExit(15000)
