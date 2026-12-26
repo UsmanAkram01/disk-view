@@ -1,0 +1,65 @@
+// Drives the real app window (off-screen, made-up drive). node tools/ui_check.mjs [folder for screenshots]
+import {spawn} from 'node:child_process';import {writeFileSync} from 'node:fs';
+const S=process.argv[2],port=9411,py=spawn('py',['-3.15','tools/demo.py',String(port)]);let log='';
+py.stdout.on('data',d=>log+=d);py.stderr.on('data',d=>console.log('PY',String(d).slice(0,900)));
+const sl=t=>new Promise(r=>setTimeout(r,t)),quit=c=>{py.kill();process.exit(c)};setTimeout(()=>{console.log('TIMEOUT');quit(1)},75000);
+let t;for(let i=0;i<60&&!t;i++){await sl(250);try{t=(await(await fetch(`http://127.0.0.1:${port}/json`)).json()).find(x=>x.type==='page'&&x.url.startsWith('file:'))}catch{}}
+if(!t){console.log('the window never opened');quit(1)}
+const ws=new WebSocket(t.webSocketDebuggerUrl);await new Promise(r=>ws.onopen=r);let id=0;const w={},errs=[];ws.onmessage=m=>{m=JSON.parse(m.data);if(m.id)w[m.id]?.(m.result||m);if(m.method==='Runtime.exceptionThrown')errs.push(m.params.exceptionDetails.exception?.description);if(m.method==='Log.entryAdded')errs.push(m.params.entry.text+' '+(m.params.entry.url||''))};
+const c=(method,params={})=>new Promise(r=>{w[++id]=r;ws.send(JSON.stringify({id,method,params}))});const ev=async e=>{const r=await c('Runtime.evaluate',{expression:e,returnByValue:true,awaitPromise:true});return r.exceptionDetails?'EXC '+r.exceptionDetails.exception.description:r.result.value};
+await c('Runtime.enable');await c('Log.enable');
+const calm=async()=>{await sl(120);for(let i=0;i<60;i++){if(await ev('T===1&&!!view')===true)return;await sl(120)}console.log('NOT SETTLED')};
+const shot=async n=>S&&writeFileSync(`${S}/${n}.png`,Buffer.from((await c('Page.captureScreenshot',{format:'png'})).data,'base64'));
+let bad=0;const is=(what,got,want)=>{const ok=JSON.stringify(got)===JSON.stringify(want);if(!ok)bad++;console.log(ok?'ok  ':'FAIL',what,ok?'':`got ${JSON.stringify(got)} want ${JSON.stringify(want)}`)};
+const click=async(x,y,btn='left')=>{for(const type of['mouseMoved','mousePressed','mouseReleased'])await c('Input.dispatchMouseEvent',{type,x,y,button:type==='mouseMoved'?'none':btn,clickCount:1})};
+const spot=n=>ev(`(()=>{draw();const n=items.find(n=>n.name===${JSON.stringify(n)});return [n.sx,n.sy]})()`),key=async k=>{await c('Input.dispatchKeyEvent',{type:'keyDown',key:k});await c('Input.dispatchKeyEvent',{type:'keyUp',key:k})};
+const mode=async m=>{await ev(`$('#mode').click();[...document.querySelectorAll('.opt')].find(o=>o.textContent===MODES['${m}']).click()`);await sl(250);await calm()};
+const names=()=>ev(`items.map(n=>n.name)`),title=()=>ev(`$('#ttl').textContent`),text=s=>ev(`$('${s}').textContent`);
+await calm();is('opens on the scanned drive',await title(),'Drive C:');await shot('v1');
+await click(...await spot('Users'));await sl(400);await calm();is('click flies into the real folder',await title(),'Sam');
+await click(...await spot('AppData'));await sl(400);await calm();is('path',await ev(`view.folder.path`),'C:\\Users\\Sam\\AppData');
+await key('Escape');await sl(300);await calm();await key('Escape');await sl(300);await calm();is('Esc twice is back at the drive',await title(),'Drive C:');
+let [x,y]=await spot('hiberfil.sys');await c('Input.dispatchMouseEvent',{type:'mouseMoved',x,y});await sl(350);is('hover explains',(await text('#say')).startsWith('Holds your memory'),true);await shot('v2');
+await mode('clear');console.log('     clear:',await ev(`items.map(n=>n.name+' '+size(n.size)).join(' | ')`));await shot('v3');
+await click(...await spot('Gradle cache'));await sl(300);await calm();is('opening a clearable item shows it normally',await ev(`[view.mode,view.folder.path]`),['items','C:\\Users\\Sam\\.gradle\\caches']);
+const backBtn=async()=>{const [x,y]=await ev(`(()=>{const r=$('#back').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`);await click(x,y);await sl(300);await calm()};
+await backBtn();is('Back returns to the leftovers',await ev(`[view.mode,view.folder.path]`),['clear','C:\\']);
+await ev(`pickDrive('C')`);await sl(200);await calm();await mode('items');is('no Back at the drive',await ev(`$('#back').hidden`),true);
+await click(...await spot('Users'));await sl(300);await calm();await click(...await spot('AppData'));await sl(150);await backBtn();is('Back works during the flight',await ev(`view.folder.path`),'C:\\Users\\Sam');
+await c('Input.dispatchMouseEvent',{type:'mousePressed',x:900,y:850,button:'back',buttons:8,clickCount:1});await c('Input.dispatchMouseEvent',{type:'mouseReleased',x:900,y:850,button:'back',clickCount:1});await sl(300);await calm();is('mouse back button',await title(),'Drive C:');
+await click(...await spot('Users'));await sl(400);await calm();await shot('v10');await c('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowLeft',modifiers:1});await sl(300);await calm();is('Alt+Left',await title(),'Drive C:');
+await ev(`pickDrive('C')`);await sl(200);await calm();
+await mode('grew');console.log('     grew:',await text('#sum'),'|',await ev(`items.map(n=>n.name+' +'+size(n.size)).join(' | ')`));is('only what grew',await names(),['Games']);
+await mode('old');console.log('     old:',await text('#sum'));await mode('files');is('biggest file',(await names())[0],'test-server.vmdk');
+await click(...await spot('test-server.vmdk'));await sl(200);is('file opens its card',await ev(`$('#pop h2').textContent`),'test-server.vmdk');await shot('v4');
+await ev(`[...document.querySelectorAll('#pop .link')].find(b=>b.textContent==='Show in Explorer').click()`);await sl(400);is('missing file is reported, not ignored',await text('#msg'),"It isn't there any more. Rescan to update.");
+await ev(`closePop();$('#q').focus()`);await c('Input.insertText',{text:'mp4'});await sl(700);await calm();is('search',(await names()).sort(),['Birthday.mp4','Holiday 2025.mp4']);
+await key('Escape');await sl(400);await calm();is('Esc leaves search',await ev(`view.mode`),'files');await mode('items');
+await ev(`$('#x').focus()`);await c('Input.insertText',{text:'3'});await sl(600);await calm();is('typed 3',await ev(`[X,items.length]`),[3,5]);
+for(const [v,wnt] of [['abc',3],['0',3],['999',200],['8',8]]){await ev(`$('#x').focus();$('#x').value='${v}';$('#x').oninput();$('#x').blur()`);await sl(200);await calm();is('typed '+v,await ev('X'),wnt)}
+await ev(`$('#scan .link:last-child').click()`);await sl(300);is('accuracy card',(await text('#pop')).includes('Every size matched'),true);await shot('v5');await ev('closePop()');
+await ev(`pickDrive('E')`);await sl(300);is('unscanned drive offers a scan',[await title(),await ev(`$('.big').hidden`)],['Drive E:',false]);await shot('v6');
+await ev(`$('.big').click()`);for(let i=0;i<50&&!(await ev('!!view'));i++)await sl(150);await calm();is('live scan really ran',await ev(`[view.items[0].name,view.items[0].size]`),['photos',3145728]);
+await ev(`load({id:view.items[0].id,path:view.items[0].path},'swap')`);await sl(300);await calm();await ev(`$('#scan .link').click()`);await sl(1500);await calm();is('rescan keeps you in the folder',await ev(`[view.folder.path,view.gen]`),['E:\\photos',2]);
+await ev(`card(items[0],null,{clientX:600,clientY:300});[...document.querySelectorAll('#pop .link')][0].click()`);await sl(400);is('Show in Explorer gets the right file',/would open .*\\e\\photos\\one\.jpg/.test(log),true);
+await ev(`pickDrive('C')`);await sl(300);await calm();let over=0;for(const [W,H] of [[1100,700],[1280,720],[1920,1080]]){await c('Emulation.setDeviceMetricsOverride',{width:W,height:H,deviceScaleFactor:1,mobile:false});await sl(700);await calm();over+=await ev(`(()=>{px=py=0;draw();const R=[...items.filter(n=>n.lab.style.opacity==='1').map(n=>n.lab.getBoundingClientRect()),...['#ask','#side h1','#key'].map(s=>$(s).getBoundingClientRect())];let o=0;R.forEach((a,i)=>R.slice(0,i).forEach(b=>{if(a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom)o++}));return o})()`);if(W===1100)await shot('v7')}is('nothing overlaps at 3 window sizes',over,0);
+await c('Emulation.clearDeviceMetricsOverride');await sl(400);await calm();
+await ev(`card(view.items[0],null,{clientX:600,clientY:300});[...document.querySelectorAll('#pop .link')][1].click()`);await sl(500);is('copy path',await text('#msg'),'Path copied');
+console.log('     flight frames per second:',await ev(`new Promise(done=>{const d0=draw;let n=0;draw=()=>{n++;d0()};const t0=performance.now();act(items.find(n=>n.dir),{});(function w(){performance.now()-t0>300&&T>=1?(draw=d0,done(Math.round(n/((performance.now()-t0)/1000)))):setTimeout(w,20)})()})`),'| graphics:',await ev(`(()=>{const e=gl.getExtension('WEBGL_debug_renderer_info');return e?gl.getParameter(e.UNMASKED_RENDERER_WEBGL):'?'})()`));
+await ev(`draw=draw;pickDrive('E')`);await sl(300);await calm();const acts=()=>ev(`(()=>{closePop();card(view.items[0],null,{clientX:600,clientY:300});return [...document.querySelectorAll('#pop .link')].map(b=>b.textContent)})()`);
+is('look only at first',await acts(),['Show in Explorer','Copy path','Look inside']);is('and refused underneath too',await ev(`api('recycle',{drive:'E',gen:view.gen,id:view.items[0].id,path:view.items[0].path}).then(()=>'moved',e=>e.code)`),403);
+await ev(`closePop();$('#gear').click()`);await shot('v8');await ev(`[...document.querySelectorAll('#pop input')].at(-1).click()`);await sl(300);is('switched on',(await acts()).at(-1),'Move to Recycle Bin…');
+await ev(`[...document.querySelectorAll('#pop .link')].at(-1).click()`);await sl(100);is('asks first, with "Keep it" ready',await ev(`document.activeElement.textContent`),'Keep it');await shot('v9');
+await ev(`[...document.querySelectorAll('#pop .link')].at(-1).click()`);await sl(900);await calm();is('moved and gone from the view',[await text('#msg'),await ev('view.items.length'),await ev('view.folder.size')],['Moved to the Recycle Bin',0,0]);
+is('both switches are off at first and remembered apart',await ev(`[state.settings.fast,state.settings.recycle]`),[false,true]);
+await ev(`closePop();pickDrive('C')`);await sl(300);await calm();await mode('items');const press=async(key,m=0)=>{await c('Input.dispatchKeyEvent',{type:'keyDown',key,modifiers:m});await c('Input.dispatchKeyEvent',{type:'keyUp',key,modifiers:m});await sl(350);await calm()};
+const tabTo=n=>ev(`closePop();$('#gear').click();[...document.querySelectorAll('.tabs button')].find(b=>b.textContent==='${n}').click()`),keyBtn=n=>`[...document.querySelectorAll('.key')].find(r=>r.firstChild.textContent==='${n}').lastChild`;
+await ev('document.activeElement.blur()');const x0=await ev('X');await press('+',8);is('+ shows more',await ev('X'),x0+1);await press('-');is('- shows fewer',await ev('X'),x0);await press('v');is('V changes the view',await ev('view.mode'),'files');await ev(`setMode('items')`);await sl(200);await calm();
+await click(...await spot('Users'));await sl(400);await calm();await press('Home');is('Home goes to the top',await title(),'Drive C:');
+await tabTo('Shortcuts');await shot('v11');await ev(keyBtn('Search')+'.click();'+keyBtn('Search')+'.focus()');await press('v');is('a key in use is refused',[await text('.set .foot span'),await ev('keyOf("search")')],['V is already used for “Next view (items, files, old…)”. Try another key.','Ctrl+F']);
+await press('k',2);is('changed to Ctrl+K',await ev('keyOf("search")'),'Ctrl+K');await ev('closePop();document.activeElement.blur()');await press('k',2);is('and it works',await ev('document.activeElement.id'),'q');await press('v');is('typing never triggers shortcuts',await ev('view.mode'),'items');await ev('document.activeElement.blur()');await press('f',2);is('the old key no longer does',await ev('document.activeElement.id'),'');
+await tabTo('Shortcuts');await ev(keyBtn('Rescan')+'.click();'+keyBtn('Rescan')+'.focus()');await press('Escape');is('Esc cancels only the change',[await ev('keyOf("rescan")'),await ev(`$('#pop').hidden`)],['F5',false]);await ev(`$('.foot .link').click()`);await sl(300);is('reset all',await ev('JSON.stringify(state.settings.keys)'),'{}');
+await tabTo('Colours');for(const p of ['aurora','ember','candy','clear','own'])  {await ev(`$('[data-id=${p}]').click()`);await sl(350);is('palette '+p,await ev(`[state.settings.palette,getComputedStyle(document.documentElement).getPropertyValue('--folder')===coloursOf(state.settings)[0][0]]`),[p,true]);await shot('p-'+p)}
+await ev(`(()=>{const i=$('.own input');i.value='#ff0000';i.oninput()})()`);await sl(500);is('own colour',[await ev('state.settings.own.folder'),await ev('RGB.folder')],['#ff0000',[1,0,0]]);await ev(`$('[data-id=space]').click()`);await sl(300);await ev('closePop()');
+const real=errs.filter(e=>!/GPU stall due to ReadPixels/.test(e));is('no page errors',real,[]);
+await ev(`window.pywebview&&0`);console.log(bad?bad+' FAILED':'ALL OK');quit(bad?1:0);

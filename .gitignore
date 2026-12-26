@@ -1,0 +1,5 @@
+__pycache__/
+*.scan.gz
+build/
+dist/
+fastscan/*.exe
