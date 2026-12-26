@@ -2,12 +2,14 @@
 ui_check.mjs]"""
 import os
 import random
+import shutil
 import sys
 import tempfile
 import time
+from types import SimpleNamespace
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from diskview import knowledge, winfs  # noqa: E402
+from diskview import engine as engine_module, knowledge, winfs  # noqa: E402
 from diskview.engine import Engine  # noqa: E402
 from diskview.desktop import run_window  # noqa: E402
 from diskview.store import Store  # noqa: E402
@@ -64,6 +66,9 @@ def make():
     store.save(tree("C", False, serial, time.time() - 5 * 86400))
     store.save(tree("C", True, serial, time.time() - 7200))
     engine = Engine(store, {"C": os.path.join(tmp, "c"), "E": os.path.join(tmp, "e")})
+    real = shutil.disk_usage  # the made-up C: gets a made-up free space too
+    engine_module.shutil = SimpleNamespace(disk_usage=lambda root: SimpleNamespace(total=476 * G, free=191 * G)
+                                           if root.rstrip("\\").endswith("\\c") else real(root))
     engine.mover = lambda path: os.rename(path, os.path.join(tmp, "pretend-bin"))
     engine.explorer = lambda path: print("would open", path, flush=True)
     return engine, tmp
