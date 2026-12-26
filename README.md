@@ -111,6 +111,9 @@ Get the zip from the [releases page](https://github.com/UsmanAkram01/disk-view/r
 `Disk View.exe`. Keep the `_internal` folder beside it. Python is not needed. Windows may show a SmartScreen warning
 because the app is unsigned: choose **More info**, then **Run anyway**.
 
+Extract it to a normal folder such as Documents, not `Program Files`. Windows marks downloaded files, and the app has to
+clear that mark from its own `.dll` files the first time it starts. If it can't, it shows "Disk View couldn't start".
+
 ## Run from source
 
 Needs Windows, Python 3.15 and the Microsoft Edge WebView2 Runtime. Building the fast scan reader uses the C# compiler
