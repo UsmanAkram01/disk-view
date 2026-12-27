@@ -114,6 +114,20 @@ because the app is unsigned: choose **More info**, then **Run anyway**.
 Extract it to a normal folder such as Documents, not `Program Files`. Windows marks downloaded files, and the app has to
 clear that mark from its own `.dll` files the first time it starts. If it can't, it shows "Disk View couldn't start".
 
+### If Microsoft Defender removes it
+
+Defender may flag `Disk View.exe` in v1.1.2 as `Trojan:Script/Wacatac.B!ml`. We believe this is a false alarm: `!ml` means a
+machine-learning guess, and new, unsigned apps packed with PyInstaller often get it. If you downloaded the zip from this
+repo's releases page and want to keep using it:
+
+1. Open **Windows Security > Virus & threat protection > Protection history**, and restore `Disk View.exe` if it was removed.
+2. Go to **Virus & threat protection settings > Manage settings > Exclusions > Add or remove exclusions**.
+3. Choose **Add an exclusion > File** and pick `Disk View.exe`. If Defender removes it before you can, repeat step 1.
+
+Exclude only that file, not a whole folder or drive, because Defender stops checking whatever you exclude. Don't choose
+"Allow on device": it could let other files flagged under the same name through. If you'd rather not add an exclusion,
+you can run the app from source instead.
+
 ## Run from source
 
 Needs Windows, Python 3.15 and the Microsoft Edge WebView2 Runtime. Building the fast scan reader uses the C# compiler
